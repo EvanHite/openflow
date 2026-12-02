@@ -1,0 +1,5 @@
+onnx-asr[cpu,hub]>=0.12
+sounddevice>=0.5
+numpy>=2.0
+pystray>=0.19
+pillow>=10.0

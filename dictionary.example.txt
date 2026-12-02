@@ -1,0 +1,11 @@
+# Words OpenFlow should always spell your way. Your copy lives in %APPDATA%\OpenFlow\dictionary.txt
+# and changes apply on your next dictation.
+#
+# One term per line. Spoken versions are guessed from the term:
+#   GoHighLevel  catches "go high level"
+#   NASA         catches "n a s a"
+# Add other ways it gets heard after an equals sign, separated by commas:
+#   Kubernetes = cooper netties, kuber nettis
+#
+# OpenFlow
+# GitHub

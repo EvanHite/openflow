@@ -1,0 +1,73 @@
+# OpenFlow settings. Your copy lives in %APPDATA%\OpenFlow\config.toml.
+# After editing, pick Restart from the tray icon.
+
+[hotkey]
+# Hold this to talk. One key or a combo joined with +.
+# Names: right_ctrl, left_ctrl, right_alt, left_alt, right_shift, left_shift,
+#        left_win, right_win, caps_lock, scroll_lock, pause, insert, apps, f1 ... f24
+# Examples: "right_ctrl", "left_ctrl+left_win", "f13"
+key = "right_ctrl"
+# Taps shorter than this do nothing (stops accidental presses).
+min_hold_ms = 250
+# Recording stops on its own after this many seconds and pastes what you said.
+max_seconds = 300
+# Pressing this while holding the hotkey throws the dictation away.
+cancel_key = "esc"
+
+[audio]
+# Part of your microphone's name, or empty for the Windows default.
+# Example: "USB Audio" or "Voicemeeter Out B1"
+device = ""
+
+[speech]
+# "cpu" (no GPU memory used) or "dml" (DirectML GPU, needs onnxruntime-directml).
+device = "cpu"
+# CPU threads for transcription. 0 = one per physical core.
+threads = 0
+# Free the speech model's memory after this many idle minutes (0 = keep it loaded).
+# The next press reloads it in about a second without losing any words.
+unload_after_min = 20
+# Show words in the overlay while you talk.
+live_preview = true
+# Dictations up to this long get one final pass over the whole recording (most accurate).
+# Longer ones reuse the pieces transcribed while you were talking (fastest).
+full_pass_max_s = 12
+# A pause this long ends a piece of speech.
+pause_ms = 600
+# Longest piece before it is split at the quietest moment.
+max_segment_s = 20
+
+[cleanup]
+# Clean up the transcript with a small local model in Ollama.
+enabled = true
+model = "hf.co/superwhisper/s1-mini-GGUF:Q4_K_M"
+# "s1" for the S1-mini model above, "general" for any chat model (for example qwen3.5:4b).
+style = "s1"
+# S1-mini tone: casual, semi-casual, semi-formal, formal.
+styling = "semi-formal"
+host = "http://127.0.0.1:11434"
+# If cleanup takes longer than this, the raw transcript is pasted instead.
+timeout_s = 3.0
+# How long Ollama keeps the model in GPU memory after your last dictation.
+keep_alive = "10m"
+# Shorter dictations skip the model and only get filler words removed.
+min_words = 3
+# If more than this share of the cleaned words were never said, paste the raw transcript.
+max_drift = 0.35
+
+[insert]
+# "paste" (clipboard, keeps line breaks, restores your clipboard) or "type" (key presses).
+method = "paste"
+restore_clipboard = true
+# Add a space after a single-line dictation that ends in punctuation.
+trailing_space = true
+# Apps that paste with a different shortcut.
+paste_keys = { "mintty.exe" = "shift+insert" }
+
+[overlay]
+enabled = true
+
+[debug]
+# Keep a copy of each recording in %LOCALAPPDATA%\OpenFlow\debug-audio (off by default).
+save_audio = false
+log_level = "INFO"

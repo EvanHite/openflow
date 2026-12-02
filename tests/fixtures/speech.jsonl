@@ -1,0 +1,7 @@
+{"id": "short", "text": "Sounds good, see you tomorrow."}
+{"id": "list", "text": "Okay so for the launch I need three things. First, um, finish the landing page copy. Second, set up the ad account. And third, send the contract to the client by Friday."}
+{"id": "correction", "text": "Let's meet at three, no wait, actually let's do four o'clock at the coffee shop on Main Street."}
+{"id": "email", "text": "Hey Sarah, uh, just wanted to follow up on the proposal I sent last week. Let me know if you have any questions, or if you want to hop on a quick call. Thanks."}
+{"id": "question", "text": "What time does the store close on Sundays?"}
+{"id": "long", "text": "So I was thinking about the onboarding flow and I think the main problem is that people drop off right after they create their account, because they don't know what to do next. We should probably add a short checklist on the dashboard that walks them through connecting their calendar, importing their contacts, and sending their first message. I also think the welcome email needs to go out within five minutes instead of the next morning. And we should track how many people finish the checklist in the first week so we can see if it actually helps."}
+{"id": "tech", "text": "Rename the function get user to fetch user profile and make it return null when the response is a four oh four.", "heard": "Rename the function get user to fetch user profile and make it return null when the response is a 404."}
