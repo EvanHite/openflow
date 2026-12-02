@@ -7,7 +7,7 @@ OpenFlow is a free, local voice dictation app for Windows, in the spirit of tool
 - **Hold Right Ctrl and talk.** Your words show up live in a small bar at the bottom of the screen.
 - **Let go.** OpenFlow drops the ums, applies your corrections ("Tuesday, no wait, Wednesday" becomes "Wednesday"), writes numbers as digits, turns spoken lists into real lists, and pastes the result into the app you're in.
 - **Fast.** Text is usually on screen 0.1 to 0.3 seconds after you let go.
-- **Light.** About 50 MB of RAM and no CPU or GPU while you aren't talking.
+- **Light.** About 90 MB of RAM and no CPU or GPU while you aren't talking.
 
 ## How it works
 
@@ -95,7 +95,7 @@ Changes apply on your next dictation.
 - Taps, shortcuts and Esc never paste anything.
 - OpenFlow never presses Enter, so a chat box never sends early.
 - Cleanup has a 3 second limit. If it's slow, or the cleaned text contains a lot of words you never said, the raw transcript is pasted instead and the log says why.
-- When idle: about 50 MB of RAM, 0% CPU, no GPU memory. The speech model (about 750 MB of RAM) loads on your first press and unloads after 20 idle minutes. Ollama frees the cleanup model's GPU memory 10 minutes after your last dictation.
+- When idle: about 90 MB of RAM across its processes, 0% CPU, no GPU memory. The speech model (about 750 MB of RAM) loads on your first press and unloads after 20 idle minutes. Ollama frees the cleanup model's GPU memory 10 minutes after your last dictation.
 - A small supervisor starts OpenFlow again if it crashes, up to 5 times in 10 minutes. Quit from the tray stops it for good, until you next sign in.
 
 ## Troubleshooting
