@@ -41,6 +41,7 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
     ap.add_argument("--no-tray", action="store_true")
     ap.add_argument("--no-overlay", action="store_true")
     ap.add_argument("--supervise", action="store_true", help="run OpenFlow and start it again if it crashes (used at sign-in)")
+    ap.add_argument("--set", action="append", metavar="SECTION.KEY=VALUE", help="change a setting in config.toml and exit, e.g. --set cleanup.enabled=true")
     ap.add_argument("--version", action="version", version=f"OpenFlow {__version__}")
     return ap.parse_args(argv)
 
@@ -80,6 +81,13 @@ def main(argv: list[str] | None = None) -> int:
     cfg = config.load()
     setup_logging(cfg.debug.log_level, args.console or args.download or bool(args.simulate))
 
+    if args.set:
+        for item in args.set:
+            key, _, value = item.partition("=")
+            config.set_value(key.strip(), value.strip())
+            print(f"set {key.strip()} = {value.strip()} in {paths.CONFIG_FILE}")
+        return 0
+
     if args.download:
         log.info("downloading speech models to %s", paths.MODELS_DIR)
         models.download("int8")
@@ -117,6 +125,7 @@ def main(argv: list[str] | None = None) -> int:
     model = SpeechModel(cfg.speech)
     overlay = NullOverlay() if args.no_overlay or not cfg.overlay.enabled else Overlay()
     overlay.start()
+    warm_up(model, cleaner, cfg)
 
     audio_file = args.simulate or args.audio_file
     recorder_factory = (lambda: FileRecorder(audio_file)) if audio_file else (lambda: MicRecorder(cfg.audio.device))
@@ -181,6 +190,33 @@ def main(argv: list[str] | None = None) -> int:
         win32.kernel32.CloseHandle(mutex)
         subprocess.Popen([sys.executable, "-m", "openflow", *(argv if argv is not None else sys.argv[1:])], cwd=str(paths.REPO_DIR))  # noqa: S603
     return 1 if fatal.is_set() else 0
+
+
+def warm_up(model, cleaner, cfg) -> None:
+    """Load everything a press needs now, in the background, so the first press is instant:
+    the speech model, the audio driver, and the cleanup model in Ollama."""
+
+    def run() -> None:
+        t0 = time.perf_counter()
+        try:
+            import sounddevice as sd
+
+            sd.query_devices()
+        except Exception as exc:  # noqa: BLE001
+            log.warning("audio driver warm-up failed: %s", exc)
+        try:
+            model.get()
+            import numpy as np
+
+            asr, _ = model.get()
+            asr.recognize(np.zeros(8000, dtype=np.float32))  # first inference allocates buffers
+        except Exception:  # noqa: BLE001
+            log.exception("speech model warm-up failed")
+        if cfg.cleanup.enabled:
+            cleaner.warm()
+        log.info("warm and ready in %.1fs", time.perf_counter() - t0)
+
+    threading.Thread(target=run, name="warm-up", daemon=True).start()
 
 
 def simulate(ctl, wav: Path) -> int:

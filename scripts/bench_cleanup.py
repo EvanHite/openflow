@@ -20,8 +20,8 @@ from openflow.dictionary import Dictionary  # noqa: E402
 DASHES = ("\u2014", "\u2013")
 
 
-def load_cases() -> list[dict]:
-    lines = (ROOT / "tests/fixtures/cleanup.jsonl").read_text(encoding="utf-8").splitlines()
+def load_cases(name: str = "cleanup.jsonl") -> list[dict]:
+    lines = (ROOT / "tests/fixtures" / name).read_text(encoding="utf-8").splitlines()
     return [json.loads(line) for line in lines if line.strip()]
 
 
@@ -41,6 +41,8 @@ def check(case: dict, out: str) -> list[str]:
         problems.append("not one line")
     if case.get("multiline") and "\n" not in out.strip():
         problems.append("no line breaks")
+    if case.get("min_sentences") and len(re.findall(r"[.!?](\s|$)", out)) < case["min_sentences"]:
+        problems.append("still one run-on sentence")
     if any(d in out for d in DASHES):
         problems.append("em dash")
     return problems
@@ -72,7 +74,8 @@ def run(spec: str, cases: list[dict], verbose: bool) -> None:
 
 
 if __name__ == "__main__":
-    args = [a for a in sys.argv[1:] if a != "-v"]
-    cases = load_cases()
+    args = [a for a in sys.argv[1:] if a != "-v" and not a.startswith("--cases=")]
+    names = [a.split("=", 1)[1] for a in sys.argv[1:] if a.startswith("--cases=")] or ["cleanup.jsonl"]
+    cases = [c for n in names for c in load_cases(n)]
     for spec in args:
         run(spec, cases, "-v" in sys.argv)

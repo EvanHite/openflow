@@ -1,0 +1,20 @@
+{"id": "homophone-theyre", "raw": "their going to send the contract over tomorrow morning", "must": ["they're going", "contract", "tomorrow morning"], "must_not": ["their going"]}
+{"id": "write-ad", "raw": "can you right the copy for the new add campaign by Thursday", "must": ["write the copy", "ad campaign", "thursday"], "must_not": ["right the", "add campaign"]}
+{"id": "buy", "raw": "we need to by more inventory before the holiday rush", "must": ["buy more inventory"], "must_not": ["to by more"]}
+{"id": "week", "raw": "lets circle back on this next weak when the numbers are in", "must": ["let's circle back", "next week"], "must_not": ["next weak"]}
+{"id": "our", "raw": "we should really focus on are best clients this quarter", "must": ["our best clients"], "must_not": ["on are best"]}
+{"id": "could-have", "raw": "honestly I could of done the presentation a lot better", "must": ["could have done"], "must_not": ["could of"]}
+{"id": "affect", "raw": "the new pricing is going to effect our revenue next month", "must": ["affect our revenue"], "must_not": ["effect our revenue"]}
+{"id": "brand-names", "raw": "I need to update my i phone and my mac book before the trip", "must": ["iPhone", "MacBook"], "must_not": ["i phone", "mac book"]}
+{"id": "email-address", "raw": "you can reach me at john dot smith at gmail dot com", "must": ["john.smith@gmail.com"], "must_not": ["dot com"]}
+{"id": "url", "raw": "the sign up page is at openflow dot app slash download", "must": ["openflow.app/download"], "must_not": ["dot app"]}
+{"id": "percent", "raw": "conversions went up twenty five percent after we changed the headline", "must": ["25%"], "must_not": ["twenty five"]}
+{"id": "run-on", "raw": "so we launched the campaign yesterday it got like forty leads which is great but the cost per lead was way too high so we need to fix the targeting", "must": ["40 leads", "cost per lead", "targeting"], "must_not": [], "min_sentences": 2}
+{"id": "stutters", "raw": "the the client wants wants more more leads from from Facebook", "must": ["client wants more leads", "facebook"], "must_not": ["the the", "wants wants", "more more"]}
+{"id": "backtrack-name", "raw": "send the invoice to Mike actually no send it to Sarah", "must": ["sarah", "invoice"], "must_not": ["mike"]}
+{"id": "i-mean", "raw": "the call is on Monday I mean Tuesday at noon", "must": ["tuesday", "noon"], "must_not": ["monday"]}
+{"id": "question-kept", "raw": "how do I reset my password on the new dashboard", "must": ["how do i reset my password", "?"], "must_not": ["click", "go to", "settings"]}
+{"id": "request-kept", "raw": "translate this paragraph into Spanish for me please", "must": ["translate", "spanish"], "must_not": ["traduce", "por favor"]}
+{"id": "slang-kept", "raw": "dude that launch was sick we absolutely crushed it", "must": ["sick", "crushed it"], "must_not": ["impressive", "excellent"]}
+{"id": "time", "raw": "the webinar starts at too thirty eastern so be on by too fifteen", "must": ["2:30", "2:15"], "must_not": ["too thirty"]}
+{"id": "keep-meaning", "raw": "I don't think we should raise prices yet because most of our clients are still on the old plan and they would probably churn", "must": ["raise prices", "old plan", "churn", "don't think"], "must_not": []}

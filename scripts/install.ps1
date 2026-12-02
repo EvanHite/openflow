@@ -5,7 +5,8 @@
 .DESCRIPTION
   1. Creates a Python environment in .venv and installs the dependencies.
   2. Downloads the speech models (about 650 MB) to %LOCALAPPDATA%\OpenFlow\models.
-  3. Pulls the cleanup model into Ollama (about 500 MB), if Ollama is installed.
+  3. With -Cleanup: pulls the optional cleanup model into Ollama (gemma4:e4b, about 6.6 GB
+     download) and turns cleanup on.
   4. Copies the example settings and word list to %APPDATA%\OpenFlow.
   5. Registers a Task Scheduler task that starts OpenFlow when you sign in (through a small
      supervisor that starts it again if it crashes), then starts it.
@@ -16,17 +17,22 @@
 
 .PARAMETER NoStart
   Register the task but don't start OpenFlow now.
+
+.PARAMETER Cleanup
+  Also set up the optional AI cleanup (needs Ollama): fixes misheard words, self-corrections,
+  spoken emails and lists. Uses about 4.7 GB of GPU memory while loaded.
 #>
 param(
     [switch]$Elevated,
-    [switch]$NoStart
+    [switch]$NoStart,
+    [switch]$Cleanup
 )
 
 $ErrorActionPreference = 'Stop'
 $Root = Split-Path -Parent $PSScriptRoot
 $Venv = Join-Path $Root '.venv'
 $TaskName = 'OpenFlow'
-$CleanupModel = 'hf.co/superwhisper/s1-mini-GGUF:Q4_K_M'
+$CleanupModel = 'gemma4:e4b'
 
 function Step($text) { Write-Host "`n==> $text" -ForegroundColor Cyan }
 
@@ -81,14 +87,19 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'Model download failed' }
 } finally { Pop-Location }
 
-Step 'Setting up the cleanup model in Ollama'
-if (Get-Command ollama -ErrorAction SilentlyContinue) {
-    ollama pull $CleanupModel
-    if ($LASTEXITCODE -ne 0) {
-        Write-Warning "Could not pull $CleanupModel. If Ollama says it needs a newer version, update it from https://ollama.com/download and run: ollama pull $CleanupModel"
+if ($Cleanup) {
+    Step 'Setting up AI cleanup in Ollama'
+    if (Get-Command ollama -ErrorAction SilentlyContinue) {
+        ollama pull $CleanupModel
+        if ($LASTEXITCODE -eq 0) {
+            Push-Location $Root
+            try { & $VenvPy -m openflow --set cleanup.enabled=true } finally { Pop-Location }
+        } else {
+            Write-Warning "Could not pull $CleanupModel. If Ollama says it needs a newer version, update it from https://ollama.com/download and run the installer again with -Cleanup."
+        }
+    } else {
+        Write-Warning "Ollama isn't installed. Install it from https://ollama.com/download and run the installer again with -Cleanup."
     }
-} else {
-    Write-Warning "Ollama isn't installed. OpenFlow still works, but pastes the raw transcript without cleanup. To add cleanup, install Ollama from https://ollama.com/download, then run: ollama pull $CleanupModel"
 }
 
 $ErrorActionPreference = 'Stop'

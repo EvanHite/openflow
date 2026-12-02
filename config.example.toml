@@ -24,9 +24,10 @@ device = ""
 device = "cpu"
 # CPU threads for transcription. 0 = one per physical core.
 threads = 0
-# Free the speech model's memory after this many idle minutes (0 = keep it loaded).
-# The next press reloads it in about a second without losing any words.
-unload_after_min = 20
+# The speech model loads when OpenFlow starts and stays in memory (about 750 MB) so every
+# press is instant. Set a number of idle minutes to free it; the first press after that
+# waits for it to reload, which can take several seconds.
+unload_after_min = 0
 # Show words in the overlay while you talk.
 live_preview = true
 # Dictations up to this long get one final pass over the whole recording (most accurate).
@@ -38,18 +39,24 @@ pause_ms = 600
 max_segment_s = 20
 
 [cleanup]
-# Clean up the transcript with a small local model in Ollama.
-enabled = true
-model = "hf.co/superwhisper/s1-mini-GGUF:Q4_K_M"
-# "s1" for the S1-mini model above, "general" for any chat model (for example qwen3.5:4b).
-style = "s1"
-# S1-mini tone: casual, semi-casual, semi-formal, formal.
+# Off by default: you get exactly what the speech model heard (it already adds
+# punctuation and capitals), with "um"/"uh" removed and your word list applied.
+# Turn this on to have a local model in Ollama also fix misheard words
+# (their/they're, write/right), self-corrections, spoken emails and lists.
+enabled = false
+# gemma4:e4b fixes the most (about 4.7 GB of GPU memory while loaded).
+# For a lighter option use "hf.co/superwhisper/s1-mini-GGUF:Q4_K_M" with style = "s1"
+# (0.9 GB; removes fillers and handles corrections, but doesn't fix misheard words).
+model = "gemma4:e4b"
+# "general" for chat models like gemma4 or qwen3.5, "s1" for S1-mini.
+style = "general"
+# S1-mini tone only: casual, semi-casual, semi-formal, formal.
 styling = "semi-formal"
 host = "http://127.0.0.1:11434"
 # If cleanup takes longer than this, the raw transcript is pasted instead.
 timeout_s = 3.0
-# How long Ollama keeps the model in GPU memory after your last dictation.
-keep_alive = "10m"
+# How long Ollama keeps the model in GPU memory after your last dictation ("-1" = always).
+keep_alive = "60m"
 # Shorter dictations skip the model and only get filler words removed.
 min_words = 3
 # If more than this share of the cleaned words were never said, paste the raw transcript.

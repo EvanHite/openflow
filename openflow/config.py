@@ -30,7 +30,7 @@ class Audio:
 class Speech:
     device: str = "cpu"
     threads: int = 0
-    unload_after_min: float = 20
+    unload_after_min: float = 0
     live_preview: bool = True
     full_pass_max_s: float = 12
     pause_ms: int = 600
@@ -39,13 +39,13 @@ class Speech:
 
 @dataclass
 class Cleanup:
-    enabled: bool = True
-    model: str = "hf.co/superwhisper/s1-mini-GGUF:Q4_K_M"
-    style: str = "s1"
+    enabled: bool = False
+    model: str = "gemma4:e4b"
+    style: str = "general"
     styling: str = "semi-formal"
     host: str = "http://127.0.0.1:11434"
     timeout_s: float = 3.0
-    keep_alive: str = "10m"
+    keep_alive: str = "60m"
     min_words: int = 3
     max_drift: float = 0.35
 
@@ -104,6 +104,39 @@ def load(path: Path | None = None) -> Config:
     except (tomllib.TOMLDecodeError, OSError) as exc:
         log.error("could not read %s (%s), using defaults", path, exc)
     return cfg
+
+
+def set_value(dotted: str, raw: str, path: Path | None = None) -> None:
+    """Change one setting in place, keeping the file's comments: set_value("cleanup.enabled", "true").
+    raw is a TOML value (true, 0, "text")."""
+    import re
+
+    path = path or paths.CONFIG_FILE
+    section, _, key = dotted.partition(".")
+    if not key:
+        raise ValueError("use section.key, for example cleanup.enabled")
+    tomllib.loads(f"x = {raw}")  # must be a valid TOML value
+    text = path.read_text(encoding="utf-8") if path.exists() else ""
+    lines = text.splitlines()
+    out, in_section, done = [], False, False
+    header = re.compile(r"^\s*\[([^\]]+)\]\s*$")
+    for line in lines:
+        m = header.match(line)
+        if m:
+            if in_section and not done:
+                out.append(f"{key} = {raw}")
+                done = True
+            in_section = m.group(1).strip() == section
+        elif in_section and not done and re.match(rf"^\s*{re.escape(key)}\s*=", line):
+            line, done = f"{key} = {raw}", True
+        out.append(line)
+    if not done:
+        if not in_section:
+            out += ["", f"[{section}]"]
+        out.append(f"{key} = {raw}")
+    new = "\n".join(out) + "\n"
+    tomllib.loads(new)
+    path.write_text(new, encoding="utf-8")
 
 
 def ensure_user_files() -> None:

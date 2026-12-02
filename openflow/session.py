@@ -132,20 +132,22 @@ class Controller:
     def _press(self, t: float) -> None:
         if self.paused or self.current is not None:
             return
+        # The bar goes up first: it should appear the instant the key goes down.
+        self.overlay.show()
         transcriber = StreamingTranscriber(self.model, self.cfg.speech, on_update=self.overlay.set_text)
         recorder = self.recorder_factory()
         try:
             recorder.start(transcriber.feed, self.overlay.set_level)
         except Exception as exc:  # noqa: BLE001
             transcriber.abort()
+            self.overlay.hide()
             log.error("could not open the microphone: %s", exc)
             return
-        loading = not self.model.loaded
+        mic_ms = (time.perf_counter() - t) * 1000
         self.model.preload()
         if self.cfg.cleanup.enabled:
             self.cleaner.warm()
-        self.current = Dictation(t, recorder, transcriber, meta={"mic_open_ms": (time.perf_counter() - t) * 1000})
-        self.overlay.show(loading=loading)
+        self.current = Dictation(t, recorder, transcriber, meta={"mic_open_ms": mic_ms, "model_was_loaded": self.model.loaded})
         self.tray.set_recording(True)
 
     def _end_recording(self) -> Dictation | None:
@@ -160,23 +162,25 @@ class Controller:
         return d
 
     def _release(self, t: float, why: str) -> None:
-        d = self._end_recording()
-        if d is None:
+        if self.current is None:
             return
+        # The bar leaves the moment the key comes up; the text follows a beat later.
+        self.overlay.hide()
+        d = self._end_recording()
+        d.transcriber.on_update = None  # a finishing dictation must not write into the next one's bar
         d.released_at, d.why = t, why
         if (t - d.pressed_at) * 1000 < self.cfg.hotkey.min_hold_ms:
             d.transcriber.abort()
-            self.overlay.hide()
             return
-        self.overlay.working()
         self.finish_q.put(d)
 
     def _cancel(self, why: str) -> None:
-        d = self._end_recording()
-        if d is None:
+        if self.current is None:
             return
-        d.transcriber.abort()
         self.overlay.hide()
+        d = self._end_recording()
+        d.transcriber.on_update = None
+        d.transcriber.abort()
         log.info("dictation dropped (%s)", why)
 
     # -- finisher thread -------------------------------------------------------------------
@@ -199,7 +203,6 @@ class Controller:
                 self._finish(d)
             except Exception:  # noqa: BLE001
                 log.exception("dictation failed")
-                self.overlay.hide()
             finally:
                 self.done.set()
 
@@ -211,7 +214,6 @@ class Controller:
 
             write_wav(paths.DEBUG_AUDIO_DIR / time.strftime("%Y%m%d-%H%M%S.wav"), tr.audio)
         if not tr.text:
-            self.overlay.hide()
             log.info("no speech heard in %.1fs", tr.seconds)
             self.last_text = ""
             return
@@ -220,13 +222,12 @@ class Controller:
         if self.cfg.cleanup.enabled:
             res = self.cleaner.clean(tr.text, Target(exe, title))
         else:
-            from .cleanup import Result, no_em_dashes
+            from .cleanup import Result, no_em_dashes, strip_fillers
 
-            res = Result(no_em_dashes(self.cleaner.dictionary.apply(tr.text)), False, "off", 0.0)
+            res = Result(no_em_dashes(strip_fillers(self.cleaner.dictionary.apply(tr.text))), False, "off", 0.0)
         text = res.text
         if text and self.cfg.insert.trailing_space and "\n" not in text and text[-1] in ".?!,:;":
             text += " "
-        self.overlay.hide()
         t_paste = time.perf_counter()
         inject.insert(text, exe, self.cfg.insert)
         done = time.perf_counter()
@@ -244,6 +245,7 @@ class Controller:
             "ended_by": d.why,
         }
         log.info(
-            "dictated %.1fs into %s: transcribe %dms, cleanup %dms (%s), text on screen %dms after release",
-            tr.seconds, exe or "?", self.last_stats["transcribe_ms"], self.last_stats["cleanup_ms"], res.reason, self.last_stats["paste_ms"],
+            "dictated %.1fs into %s: mic open %dms%s, transcribe %dms, cleanup %dms (%s), text on screen %dms after release",
+            tr.seconds, exe or "?", self.last_stats["mic_open_ms"], "" if d.meta.get("model_was_loaded", True) else " (model was cold)",
+            self.last_stats["transcribe_ms"], self.last_stats["cleanup_ms"], res.reason, self.last_stats["paste_ms"],
         )
