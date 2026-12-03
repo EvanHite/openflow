@@ -103,6 +103,7 @@ Changes apply on your next dictation.
 
 - **Nothing happens when I hold Right Ctrl.** Check the tray icon is there and not paused (gray), then check the log via Logs in the tray menu.
 - **Text doesn't show up in one app.** If the app runs as administrator, reinstall with `-Elevated`. Git Bash and other mintty windows paste with Shift+Insert, which is already set up. Add others under `insert.paste_keys`.
+- **The bar says "Can't open the microphone".** Check the mic is plugged in and shows up under Input in Windows Sound settings. OpenFlow picks up plugged and unplugged mics and waking from sleep on its own, and re-reads the device list before giving up, so the next press works once Windows sees the mic.
 - **It's using the wrong microphone.** Set `audio.device` to part of the microphone's name.
 - **AI cleanup is on but text comes out unedited.** Run `ollama list` and check `gemma4:e4b` is there, then look in the log for "cleanup skipped". If Ollama says it needs a newer version, update it from ollama.com.
 - **A game uses Right Ctrl.** Pause OpenFlow from the tray while you play, or pick another `hotkey.key`.

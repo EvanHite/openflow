@@ -140,7 +140,7 @@ class Controller:
             recorder.start(transcriber.feed, self.overlay.set_level)
         except Exception as exc:  # noqa: BLE001
             transcriber.abort()
-            self.overlay.hide()
+            self.overlay.show_error("Can't open the microphone")
             log.error("could not open the microphone: %s", exc)
             return
         mic_ms = (time.perf_counter() - t) * 1000
@@ -163,6 +163,7 @@ class Controller:
 
     def _release(self, t: float, why: str) -> None:
         if self.current is None:
+            self.overlay.hide()  # e.g. a "can't open the microphone" message from this press
             return
         # The bar leaves the moment the key comes up; the text follows a beat later.
         self.overlay.hide()

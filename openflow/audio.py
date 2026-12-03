@@ -41,13 +41,68 @@ def _pick_device(name: str):
     return None, None
 
 
+# PortAudio reads the device list once. A USB mic that is unplugged, or drops off during sleep,
+# keeps a dead entry until the list is read again, so every press would fail to open it.
+_devices_lock = threading.RLock()
+_open_streams = 0
+_refresh_timer: threading.Timer | None = None
+REFRESH_DELAY_S = 1.5
+
+
+def refresh_devices() -> bool:
+    """Read the device list again (about 90 ms). Skipped while a recording is open, because
+    it would close that stream. Returns True if it ran."""
+    import sounddevice as sd
+
+    with _devices_lock:
+        if _open_streams:
+            return False
+        t0 = time.perf_counter()
+        sd._terminate()  # noqa: SLF001
+        sd._initialize()  # noqa: SLF001
+        log.info("audio devices re-read in %.0f ms", (time.perf_counter() - t0) * 1000)
+        return True
+
+
+def devices_changed() -> None:
+    """Windows reported a device change or a wake from sleep. Re-read the list once things
+    settle, off the key press path, so the next press opens the mic that exists now."""
+    global _refresh_timer
+
+    def run() -> None:
+        try:
+            if not refresh_devices():
+                devices_changed()  # recording right now: try again after it ends
+        except Exception:  # noqa: BLE001
+            log.exception("could not re-read the audio devices")
+
+    with _devices_lock:
+        if _refresh_timer is not None:
+            _refresh_timer.cancel()
+        _refresh_timer = threading.Timer(REFRESH_DELAY_S, run)
+        _refresh_timer.daemon = True
+        _refresh_timer.start()
+
+
+def warm(device_name: str = "") -> None:
+    """The first mic open in a process costs 100 to 900 ms on Windows; later ones take under
+    10 ms. Pay it at startup instead of clipping the first word of the first press. The stream
+    is created and closed without being started, so nothing is recorded."""
+    import sounddevice as sd
+
+    with _devices_lock:
+        idx, extra = _pick_device(device_name)
+        stream = sd.InputStream(samplerate=RATE, channels=1, dtype="float32", blocksize=BLOCK, device=idx, extra_settings=extra, callback=lambda *a: None)
+        stream.close()
+
+
 class MicRecorder:
     def __init__(self, device_name: str = "") -> None:
         self.device_name = device_name
         self._stream = None
 
     def start(self, sink: Sink, level: Callable[[float], None] | None = None) -> None:
-        import sounddevice as sd
+        global _open_streams
 
         def callback(indata, frames, time_info, status) -> None:  # noqa: ARG001
             chunk = indata[:, 0].copy()
@@ -55,21 +110,51 @@ class MicRecorder:
             if level is not None:
                 level(float(np.sqrt(np.mean(chunk * chunk))) if len(chunk) else 0.0)
 
-        idx, extra = _pick_device(self.device_name)
-        try:
-            self._stream = sd.InputStream(samplerate=RATE, channels=1, dtype="float32", blocksize=BLOCK, device=idx, extra_settings=extra, callback=callback)
-        except Exception as exc:  # noqa: BLE001
-            log.warning("WASAPI mic open failed (%s), trying the default driver", exc)
-            self._stream = sd.InputStream(samplerate=RATE, channels=1, dtype="float32", blocksize=BLOCK, callback=callback)
+        with _devices_lock:
+            try:
+                self._open(callback, wasapi=True)
+            except Exception as exc:  # noqa: BLE001
+                log.warning("microphone did not open (%s), re-reading the device list", exc)
+                self._close()
+                refresh_devices()
+                try:
+                    self._open(callback, wasapi=True)
+                except Exception as exc2:  # noqa: BLE001
+                    log.warning("WASAPI microphone still did not open (%s), trying the default driver", exc2)
+                    self._close()
+                    try:
+                        self._open(callback, wasapi=False)
+                    except Exception:
+                        self._close()
+                        raise
+            _open_streams += 1
+
+    def _open(self, callback, wasapi: bool) -> None:
+        import sounddevice as sd
+
+        idx, extra = _pick_device(self.device_name) if wasapi else (None, None)
+        self._stream = sd.InputStream(samplerate=RATE, channels=1, dtype="float32", blocksize=BLOCK, device=idx, extra_settings=extra, callback=callback)
         self._stream.start()
 
-    def stop(self) -> None:
+    def _close(self) -> None:
         stream, self._stream = self._stream, None
         if stream is not None:
             try:
-                stream.stop()
-            finally:
-                stream.close()
+                stream.close(ignore_errors=True)
+            except Exception:  # noqa: BLE001
+                pass
+
+    def stop(self) -> None:
+        global _open_streams
+        stream, self._stream = self._stream, None
+        if stream is None:
+            return
+        try:
+            stream.stop()
+        finally:
+            stream.close()
+            with _devices_lock:
+                _open_streams = max(0, _open_streams - 1)
 
 
 def read_wav(path: Path) -> np.ndarray:

@@ -109,7 +109,7 @@ def main(argv: list[str] | None = None) -> int:
     os.environ["HF_HUB_OFFLINE"] = "1"
 
     from .asr import SpeechModel
-    from .audio import FileRecorder, MicRecorder
+    from .audio import FileRecorder, MicRecorder, devices_changed
     from .cleanup import Cleaner
     from .dictionary import Dictionary
     from .hotkey import HotkeyHook
@@ -125,10 +125,12 @@ def main(argv: list[str] | None = None) -> int:
     model = SpeechModel(cfg.speech)
     overlay = NullOverlay() if args.no_overlay or not cfg.overlay.enabled else Overlay()
     overlay.start()
-    warm_up(model, cleaner, cfg)
-
     audio_file = args.simulate or args.audio_file
+    warm_up(model, cleaner, cfg, mic=not audio_file)
+
     recorder_factory = (lambda: FileRecorder(audio_file)) if audio_file else (lambda: MicRecorder(cfg.audio.device))
+    if not audio_file and isinstance(overlay, Overlay):
+        overlay.on_devices_changed = devices_changed
 
     quit_event = threading.Event()
     restart = {"wanted": False}
@@ -192,18 +194,19 @@ def main(argv: list[str] | None = None) -> int:
     return 1 if fatal.is_set() else 0
 
 
-def warm_up(model, cleaner, cfg) -> None:
+def warm_up(model, cleaner, cfg, mic: bool = True) -> None:
     """Load everything a press needs now, in the background, so the first press is instant:
-    the speech model, the audio driver, and the cleanup model in Ollama."""
+    the speech model, the mic driver, and the cleanup model in Ollama."""
 
     def run() -> None:
         t0 = time.perf_counter()
         try:
-            import sounddevice as sd
+            if mic:
+                from .audio import warm
 
-            sd.query_devices()
+                warm(cfg.audio.device)
         except Exception as exc:  # noqa: BLE001
-            log.warning("audio driver warm-up failed: %s", exc)
+            log.warning("microphone warm-up failed: %s", exc)
         try:
             model.get()
             import numpy as np

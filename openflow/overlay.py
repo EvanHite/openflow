@@ -44,6 +44,8 @@ WM_APP = 0x8000
 QS_ALLINPUT = 0x04FF
 PM_REMOVE = 1
 WM_QUIT = 0x0012
+WM_DEVICECHANGE, WM_POWERBROADCAST = 0x0219, 0x0218
+PBT_APMRESUMESUSPEND, PBT_APMRESUMEAUTOMATIC = 0x7, 0x12
 
 
 class WNDCLASSEXW(ctypes.Structure):
@@ -119,6 +121,8 @@ SHOW_MS, HIDE_MS = 130, 110
 WORD_FADE_MS = 220
 WORD_RISE = 3.0
 FRAME_MS = 16
+# An error message stays at least this long so it can be read, then leaves on its own.
+ERROR_MIN_S, ERROR_MAX_S = 1.4, 3.0
 
 
 def _ease_out(t: float) -> float:
@@ -153,7 +157,12 @@ class Overlay:
         self._target: list[str] = []
         self._level = 0.0
         self._want_visible = False
+        self._hide_at = 0.0  # auto-hide time for an error message, 0 when none
+        self._error_until = 0.0
         self._hwnd = None
+        # The bar's window is the app's only top-level window, so it is the one Windows tells
+        # about device changes and waking from sleep. Called on the overlay thread; keep it quick.
+        self.on_devices_changed = None
         self._thread_ready = threading.Event()
         self._thread = threading.Thread(target=self._run, name="overlay", daemon=True)
         self._wndproc = WNDPROC(self._proc)
@@ -181,6 +190,19 @@ class Overlay:
         with self._lock:
             self._target = []
             self._want_visible = True
+            self._hide_at = self._error_until = 0.0
+        self._wake()
+
+    def show_error(self, text: str) -> None:
+        """Put a short message in the bar (for example when the mic won't open). It stays
+        until the key is up, at least ERROR_MIN_S so it can be read, at most ERROR_MAX_S."""
+        now = time.perf_counter()
+        with self._lock:
+            self._target = text.split()
+            self._want_visible = True
+            self._error_until = now + ERROR_MIN_S
+            self._hide_at = now + ERROR_MAX_S
+        self._level = 0.0
         self._wake()
 
     def set_text(self, text: str) -> None:
@@ -195,7 +217,11 @@ class Overlay:
 
     def hide(self) -> None:
         with self._lock:
-            self._want_visible = False
+            if self._error_until > time.perf_counter():
+                self._hide_at = self._error_until
+            else:
+                self._want_visible = False
+                self._hide_at = self._error_until = 0.0
         self._wake()
 
     def stop(self) -> None:
@@ -205,6 +231,12 @@ class Overlay:
     # -- window ----------------------------------------------------------------------------
 
     def _proc(self, hwnd, msg, wparam, lparam):
+        resumed = msg == WM_POWERBROADCAST and wparam in (PBT_APMRESUMESUSPEND, PBT_APMRESUMEAUTOMATIC)
+        if (msg == WM_DEVICECHANGE or resumed) and self.on_devices_changed is not None:
+            try:
+                self.on_devices_changed()
+            except Exception:  # noqa: BLE001
+                log.exception("device change handler failed")
         return user32.DefWindowProcW(hwnd, msg, wparam, lparam)
 
     def _run(self) -> None:
@@ -350,6 +382,9 @@ class Overlay:
     def _frame(self) -> None:
         now = time.perf_counter()
         with self._lock:
+            if self._hide_at and now >= self._hide_at:
+                self._want_visible = False
+                self._hide_at = self._error_until = 0.0
             want = self._want_visible
         # phase changes
         if want and self._phase in ("hidden", "hiding"):
@@ -452,6 +487,7 @@ class Overlay:
 class NullOverlay:
     def start(self) -> None: ...
     def show(self, loading: bool = False) -> None: ...
+    def show_error(self, text: str) -> None: ...
     def set_text(self, text: str) -> None: ...
     def set_level(self, rms: float) -> None: ...
     def working(self) -> None: ...

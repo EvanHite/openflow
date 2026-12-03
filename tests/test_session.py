@@ -88,6 +88,41 @@ def test_time_cap_finishes_on_its_own(model, monkeypatch):
         c.stop()
 
 
+class SpyOverlay(NullOverlay):
+    def __init__(self):
+        self.calls = []
+
+    def show(self, loading=False):
+        self.calls.append("show")
+
+    def show_error(self, text):
+        self.calls.append("error")
+
+    def hide(self):
+        self.calls.append("hide")
+
+
+class DeadMic:
+    def start(self, sink, level=None):
+        raise RuntimeError("device is gone")
+
+    def stop(self):
+        pass
+
+
+def test_dead_mic_says_so_and_clears_on_release(model, monkeypatch):
+    monkeypatch.setattr(session.inject, "insert", lambda *a: pytest.fail("nothing should paste"))
+    ov = SpyOverlay()
+    c = session.Controller(Config(), model, Cleaner("", min_words=1000), ov, NullTray(), DeadMic)
+    c.start()
+    try:
+        hold(c, 0.5)
+        time.sleep(0.3)
+        assert ov.calls == ["show", "error", "hide"] and c.current is None
+    finally:
+        c.stop()
+
+
 def test_watchdog_ends_a_stuck_recording(model, monkeypatch):
     held = {"now": True}
     c = make(model, monkeypatch, held_now=lambda: held["now"])
